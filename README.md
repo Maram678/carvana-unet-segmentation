@@ -121,7 +121,7 @@ pytest
 ## Project structure
 
 ```
-Carnava_Segmentation/
+carvana-unet-segmentation/
 ├── README.md
 ├── NOTICE                      # MIT licence notice for the tutorial code this builds on
 ├── pyproject.toml
@@ -191,3 +191,7 @@ Credits:
 - Uygar Kurt, "UNet-PyTorch" repository ([github.com/uygarkurt/UNet-PyTorch](https://github.com/uygarkurt/UNet-PyTorch), MIT licence) and its video tutorial "Implement and Train U-NET From Scratch for Image Segmentation - PyTorch". The model code and the basic training loop are adapted from it; see [`NOTICE`](NOTICE).
 - Olaf Ronneberger, Philipp Fischer and Thomas Brox, "U-Net: Convolutional Networks for Biomedical Image Segmentation", 2015.
 - Carvana Image Masking Challenge, Kaggle, 2017, for the data.
+
+## Licence
+
+Released under the [MIT License](LICENSE). The parts adapted from the UNet-PyTorch tutorial keep their own MIT notice in [NOTICE](NOTICE).
