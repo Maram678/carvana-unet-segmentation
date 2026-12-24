@@ -1,0 +1,26 @@
+# Hyperparameters match the original Kaggle notebook unless noted.
+seed: 42
+
+data:
+  image_dir: data/carvana/train_images
+  mask_dir: data/carvana/train_masks
+  image_glob: "*.jpg"
+  mask_glob: "*.png"
+  mask_suffix: ""        # "_mask" for the competition files, e.g. <car>_<view>_mask.gif
+  image_size: 224        # must be a multiple of 16
+  batch_size: 32
+  num_workers: 2         # the notebook used 0; this only affects loading speed
+  # Fractions of cars, not images. The notebook used a random 80/20 image split with no test set.
+  val_fraction: 0.1
+  test_fraction: 0.1
+
+model:
+  in_channels: 3
+  num_classes: 1
+  base_channels: 64      # encoder widths 64-128-256-512, bottleneck 1024
+
+training:
+  epochs: 2
+  learning_rate: 0.0003
+  threshold: 0.5         # probability above which a pixel counts as car
+  output_dir: outputs
