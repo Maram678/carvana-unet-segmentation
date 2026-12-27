@@ -4,9 +4,17 @@
 import shutil
 
 JOB_STARTED = time.time()
+subprocess.run("nvidia-smi", shell=True, check=False)
+import torch
+
+print("torch.cuda.is_available():", torch.cuda.is_available(), flush=True)
+if not torch.cuda.is_available():
+    raise SystemExit("CUDA is not available; this job must run on a GPU")
 info = setup()
 sh(f"{sys.executable} -m pytest -q")
-info["device"] = "cuda" if info["gpus"] else "cpu"
+info["device"] = "cuda"
+info["gpu_name"] = torch.cuda.get_device_name(0)
+print("Training on", info["gpus"], flush=True)
 runs = {}
 runs["improved"] = run_recipe("configs/improved.yaml", "improved", info)
 elapsed = (time.time() - JOB_STARTED) / 60

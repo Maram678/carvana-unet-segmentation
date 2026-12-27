@@ -373,7 +373,7 @@ def test_visualize_masks_only(trained):
     assert len(shown) == 2
 
 
-@pytest.mark.parametrize("name", ["improved.yaml", "improved_dice_bce.yaml"])
+@pytest.mark.parametrize("name", ["improved.yaml", "improved_dice_bce.yaml", "improved_cpu.yaml"])
 def test_improved_configs_keep_model_and_split(name):
     configs = Path(__file__).resolve().parent.parent / "configs"
     default = load_config(configs / "default.yaml")
