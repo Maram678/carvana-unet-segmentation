@@ -343,7 +343,7 @@ def test_improved_recipe_options_run_and_stop_early(tmp_path):
     # With a learning rate of 0 the validation loss never improves after epoch 1.
     assert len(history) == 2
     assert all(record["learning_rate"] == 0.0 for record in history)
-    report = evaluate(tmp_path / "out" / "best.pt")
+    report = evaluate(tmp_path / "out" / "best.pt", split_name="val")
     assert report["loss"] == pytest.approx(history[0]["val_loss"], rel=1e-4)
 
 
