@@ -1,6 +1,7 @@
 """Tests run on small synthetic images written to a temporary folder, so no download is needed."""
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -9,6 +10,7 @@ from PIL import Image
 
 from carvana_unet.data import (
     CarvanaDataset,
+    augment_pair,
     build_dataloaders,
     car_id,
     check_split,
@@ -16,11 +18,17 @@ from carvana_unet.data import (
     split_by_car,
 )
 from carvana_unet.evaluate import evaluate
-from carvana_unet.metrics import dice_per_image, iou_per_image, logits_to_mask
+from carvana_unet.metrics import (
+    DiceBCELoss,
+    build_loss,
+    dice_per_image,
+    iou_per_image,
+    logits_to_mask,
+)
 from carvana_unet.model import UNet
 from carvana_unet.predict import Predictor
 from carvana_unet.train import train
-from carvana_unet.utils import load_checkpoint
+from carvana_unet.utils import load_checkpoint, load_config
 from carvana_unet.visualize import save_examples
 
 NUM_CARS, NUM_VIEWS = 8, 4
@@ -287,3 +295,91 @@ def test_visualize_saves_a_figure_from_the_checkpoint(trained):
     assert len(shown) == 3
     _, _, split = load_checkpoint(output_dir / "best.pt", torch.device("cpu"))
     assert all(example["stem"] in split["test"] for example in shown)
+
+
+def test_augmentation_moves_image_and_mask_together():
+    torch.manual_seed(0)
+    mask = torch.zeros(1, 32, 32)
+    mask[:, 8:24, 2:12] = 1  # a block on the left
+    image = mask.repeat(3, 1, 1)
+    for _ in range(20):
+        new_image, new_mask = augment_pair(image, mask, hflip_prob=0.5, scale_range=(0.9, 1.1))
+        assert new_image.shape == image.shape and new_mask.shape == mask.shape
+        assert set(new_mask.unique().tolist()) <= {0.0, 1.0}
+        # The image is a copy of the mask, so both must still line up after the transform.
+        mismatch = ((new_image[0] > 0.5) != (new_mask[0] > 0.5)).float().mean()
+        assert mismatch < 0.02
+    flipped_image, flipped_mask = augment_pair(image, mask, hflip_prob=1.0)
+    assert torch.equal(flipped_mask, mask.flip(-1))
+    assert torch.equal(flipped_image, image.flip(-1))
+
+
+def test_augmentation_only_applies_to_training_loader(data_cfg):
+    data_cfg["augment"] = {"hflip_prob": 1.0}
+    loaders, _ = build_dataloaders(data_cfg, seed=42)
+    assert loaders["train"].dataset.augment == {"hflip_prob": 1.0}
+    assert loaders["val"].dataset.augment == {}
+    assert loaders["test"].dataset.augment == {}
+
+
+def test_dice_bce_loss_is_lower_for_better_predictions():
+    target = torch.zeros(2, 1, 8, 8)
+    target[:, :, 2:6, 2:6] = 1
+    good = (target * 2 - 1) * 6
+    assert DiceBCELoss()(good, target) < DiceBCELoss()(-good, target)
+    assert DiceBCELoss()(good, target) < 0.05
+    assert isinstance(build_loss("bce"), torch.nn.BCEWithLogitsLoss)
+    with pytest.raises(ValueError, match="Unknown loss"):
+        build_loss("focal")
+
+
+def test_improved_recipe_options_run_and_stop_early(tmp_path):
+    config = make_config(write_dataset(tmp_path / "data"), tmp_path / "out", epochs=6)
+    config["data"]["augment"] = {"hflip_prob": 0.5, "scale_range": [0.9, 1.1]}
+    config["training"].update(
+        loss="dice_bce", lr_schedule="cosine", early_stopping_patience=1, learning_rate=0.0
+    )
+    history = train(config)
+    # With a learning rate of 0 the validation loss never improves after epoch 1.
+    assert len(history) == 2
+    assert all(record["learning_rate"] == 0.0 for record in history)
+    report = evaluate(tmp_path / "out" / "best.pt")
+    assert report["loss"] == pytest.approx(history[0]["val_loss"], rel=1e-4)
+
+
+def test_cosine_schedule_lowers_the_learning_rate(tmp_path):
+    config = make_config(write_dataset(tmp_path / "data"), tmp_path / "out", epochs=3)
+    config["training"]["lr_schedule"] = "cosine"
+    history = train(config)
+    rates = [record["learning_rate"] for record in history]
+    assert rates[0] == pytest.approx(0.003)
+    assert rates[0] > rates[1] > rates[2] > 0
+
+
+def test_evaluate_reports_every_test_image(trained):
+    _, _, output_dir = trained
+    report = evaluate(output_dir / "best.pt")
+    _, _, split = load_checkpoint(output_dir / "best.pt", torch.device("cpu"))
+    assert [row["stem"] for row in report["per_image"]] == split["test"]
+    mean_dice = sum(row["dice"] for row in report["per_image"]) / len(report["per_image"])
+    assert mean_dice == pytest.approx(report["dice"], rel=1e-6)
+
+
+def test_visualize_masks_only(trained):
+    _, _, output_dir = trained
+    figure_path = output_dir / "figures" / "masks.png"
+    shown = save_examples(output_dir / "best.pt", figure_path, num_examples=2, masks_only=True)
+    assert figure_path.stat().st_size > 0
+    assert len(shown) == 2
+
+
+@pytest.mark.parametrize("name", ["improved.yaml", "improved_dice_bce.yaml"])
+def test_improved_configs_keep_model_and_split(name):
+    configs = Path(__file__).resolve().parent.parent / "configs"
+    default = load_config(configs / "default.yaml")
+    improved = load_config(configs / name)
+    assert improved["model"] == default["model"]
+    assert improved["seed"] == default["seed"]
+    for key in ("image_dir", "mask_dir", "image_size", "val_fraction", "test_fraction"):
+        assert improved["data"][key] == default["data"][key]
+    assert improved["training"]["threshold"] == default["training"]["threshold"]

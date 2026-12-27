@@ -120,12 +120,40 @@ def mask_to_tensor(mask, image_size):
     return (TF.to_tensor(mask) > 0).float()
 
 
-class CarvanaDataset(Dataset):
-    """Image and binary mask tensors for a list of pairs."""
+def augment_pair(image, mask, hflip_prob=0.0, scale_range=None):
+    """Apply the same random horizontal flip and zoom to an image tensor and its mask tensor.
 
-    def __init__(self, pairs, image_size):
+    The zoom keeps the image size: a scale above 1 crops the centre, below 1 adds a black border
+    that the mask labels as background. The mask uses nearest-neighbour interpolation so it stays
+    binary. Random numbers come from torch, which the data loader seeds in every worker.
+    """
+    if hflip_prob and torch.rand(1).item() < hflip_prob:
+        image, mask = TF.hflip(image), TF.hflip(mask)
+    if scale_range:
+        low, high = scale_range
+        scale = low + (high - low) * torch.rand(1).item()
+        image = TF.affine(
+            image, angle=0.0, translate=[0, 0], scale=scale, shear=[0.0],
+            interpolation=InterpolationMode.BILINEAR,
+        )
+        mask = TF.affine(
+            mask, angle=0.0, translate=[0, 0], scale=scale, shear=[0.0],
+            interpolation=InterpolationMode.NEAREST,
+        )
+    return image, mask
+
+
+class CarvanaDataset(Dataset):
+    """Image and binary mask tensors for a list of pairs.
+
+    `augment` is an optional dict with `hflip_prob` and `scale_range`; it is only used for the
+    training subset.
+    """
+
+    def __init__(self, pairs, image_size, augment=None):
         self.pairs = list(pairs)
         self.image_size = image_size
+        self.augment = augment or {}
 
     def __len__(self):
         return len(self.pairs)
@@ -133,14 +161,21 @@ class CarvanaDataset(Dataset):
     def __getitem__(self, index):
         pair = self.pairs[index]
         with Image.open(pair.image) as image, Image.open(pair.mask) as mask:
-            return image_to_tensor(image, self.image_size), mask_to_tensor(mask, self.image_size)
+            image = image_to_tensor(image, self.image_size)
+            mask = mask_to_tensor(mask, self.image_size)
+        if self.augment:
+            image, mask = augment_pair(
+                image, mask, self.augment.get("hflip_prob", 0.0), self.augment.get("scale_range")
+            )
+        return image, mask
 
 
 def build_dataloaders(data_cfg, seed, split=None):
     """Create train, val and test loaders. Returns (loaders, split).
 
     Pass the split stored in a checkpoint to evaluate on exactly the images held out at training
-    time; without one, a new split by car is drawn from the seed.
+    time; without one, a new split by car is drawn from the seed. Augmentation, when the config
+    has an `augment` section, is applied to the training subset only.
     """
     pairs = {pair.stem: pair for pair in pair_images_and_masks(data_cfg)}
     if split is None:
@@ -157,7 +192,11 @@ def build_dataloaders(data_cfg, seed, split=None):
     for name in SPLIT_NAMES:
         is_train = name == "train"
         loaders[name] = DataLoader(
-            CarvanaDataset([pairs[stem] for stem in split[name]], data_cfg["image_size"]),
+            CarvanaDataset(
+                [pairs[stem] for stem in split[name]],
+                data_cfg["image_size"],
+                augment=data_cfg.get("augment") if is_train else None,
+            ),
             batch_size=data_cfg["batch_size"],
             shuffle=is_train,
             num_workers=data_cfg["num_workers"],

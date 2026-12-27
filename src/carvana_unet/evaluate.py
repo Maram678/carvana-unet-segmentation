@@ -4,23 +4,39 @@ import argparse
 import json
 from pathlib import Path
 
-from torch import nn
-
 from carvana_unet.data import build_dataloaders
+from carvana_unet.metrics import build_loss
 from carvana_unet.train import run_epoch
 from carvana_unet.utils import get_device, load_checkpoint, override_data_dirs
 
 
 def evaluate(checkpoint_path, split_name="test", image_dir=None, mask_dir=None):
-    """Return loss, Dice and IoU on one subset of the split stored in the checkpoint."""
+    """Return loss, Dice and IoU on one subset of the split stored in the checkpoint.
+
+    The loss is the one the model was trained with. `per_image` lists the file stem, Dice and IoU
+    of every image in the subset.
+    """
     device = get_device()
     model, config, split = load_checkpoint(checkpoint_path, device)
     override_data_dirs(config, image_dir, mask_dir)
     loaders, _ = build_dataloaders(config["data"], config["seed"], split)
+    criterion = build_loss(config["training"].get("loss", "bce"))
     stats = run_epoch(
-        model, loaders[split_name], nn.BCEWithLogitsLoss(), device, config["training"]["threshold"]
+        model,
+        loaders[split_name],
+        criterion,
+        device,
+        config["training"]["threshold"],
+        per_image=True,
     )
-    return {"split": split_name, "num_images": len(split[split_name]), **stats}
+    stems = [pair.stem for pair in loaders[split_name].dataset.pairs]
+    per_image = [
+        {"stem": stem, "dice": dice, "iou": iou}
+        for stem, dice, iou in zip(stems, stats.pop("per_image_dice"), stats.pop("per_image_iou"))
+    ]
+    report = {"split": split_name, "num_images": len(split[split_name]), **stats}
+    report["per_image"] = per_image
+    return report
 
 
 if __name__ == "__main__":
