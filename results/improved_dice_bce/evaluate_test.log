@@ -1,0 +1,5 @@
+test images: 512
+Loss: 0.0212
+Dice: 0.9912
+IoU:  0.9826
+Saved metrics to outputs/improved_dice_bce/test_metrics.json

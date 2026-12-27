@@ -1,0 +1,5 @@
+val images: 512
+Loss: 0.0198
+Dice: 0.9915
+IoU:  0.9832
+Saved metrics to outputs/improved_dice_bce/val_metrics.json

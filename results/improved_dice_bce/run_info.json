@@ -1,0 +1,17 @@
+{
+  "commit": "540bda39217ad85988d817121da0c98645969263",
+  "date_utc": "2026-12-27 18:29",
+  "python": "3.13.16",
+  "torch": "2.11.0+cu130",
+  "cpu_count": 4,
+  "gpus": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "platform": "Kaggle kernel",
+  "device": "cuda",
+  "command": "python -m carvana_unet.train --config configs/improved_dice_bce.yaml",
+  "evaluate_command": "python -m carvana_unet.evaluate --checkpoint outputs/improved_dice_bce/best.pt",
+  "train_wall_minutes": 41.51785864432653,
+  "best_checkpoint_epoch": 27
+}

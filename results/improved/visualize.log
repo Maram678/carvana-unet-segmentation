@@ -1,0 +1,6 @@
+0789bed99cb8_01: Dice 0.993 | IoU 0.987
+3f8d611822bc_01: Dice 0.990 | IoU 0.980
+6752de44b721_01: Dice 0.991 | IoU 0.982
+ba7e7421003b_16: Dice 0.991 | IoU 0.982
+fb1b923dd978_16: Dice 0.990 | IoU 0.981
+Saved figure to /kaggle/working/results/improved/test_mask_examples.png

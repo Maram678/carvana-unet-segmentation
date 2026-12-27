@@ -1,0 +1,36 @@
+# Same as configs/improved.yaml with a combined Dice and binary cross-entropy loss. Validation
+# loss values are therefore on a different scale from the other two configs.
+seed: 42
+
+data:
+  image_dir: data/carvana/train_images
+  mask_dir: data/carvana/train_masks
+  image_glob: "*.jpg"
+  mask_glob: "*.png"
+  mask_suffix: ""
+  image_size: 224
+  batch_size: 32
+  num_workers: 4         # changed: loading speed only
+  val_fraction: 0.1
+  test_fraction: 0.1
+  augment:               # changed: training images only
+    hflip_prob: 0.5      # mirror left-right
+    scale_range: [0.9, 1.1]   # zoom out or in by up to 10%
+
+model:
+  in_channels: 3
+  num_classes: 1
+  base_channels: 64
+
+training:
+  epochs: 30                    # changed: upper limit, early stopping usually ends sooner
+  learning_rate: 0.0003
+  lr_schedule: cosine           # changed: decays to min_learning_rate over `epochs`
+  min_learning_rate: 0.000001
+  early_stopping_patience: 6    # changed: stop after 6 epochs without a lower validation loss
+  loss: dice_bce                # changed: binary cross-entropy plus (1 - soft Dice)
+  mixed_precision: true         # changed: float16 training on a GPU; ignored on CPU
+  time_limit_minutes: 65        # changed: stop after the epoch that passes this
+  log_every: 40
+  threshold: 0.5
+  output_dir: outputs/improved_dice_bce

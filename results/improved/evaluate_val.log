@@ -1,0 +1,5 @@
+val images: 512
+Loss: 0.0090
+Dice: 0.9910
+IoU:  0.9821
+Saved metrics to outputs/improved/val_metrics.json
