@@ -1,7 +1,7 @@
 #!/bin/sh
-# Build a Kaggle kernel folder: build.sh <job> <kernel slug> <out dir> [gpu]
+# Build a Kaggle kernel folder: build.sh <job> <kernel slug> <out dir> [gpu] [kernel sources]
 # The kernel script is common.py followed by <job>.py.
-job=$1; slug=$2; out=$3; gpu=${4:-false}
+job=$1; slug=$2; out=$3; gpu=${4:-false}; ksrc=${5:-}
 here=$(dirname "$0")
 mkdir -p "$out"
 cat "$here/common.py" "$here/$job.py" > "$out/$job.py"
@@ -16,7 +16,7 @@ cat > "$out/kernel-metadata.json" <<META
   "enable_gpu": $gpu,
   "enable_internet": true,
   "dataset_sources": ["ipythonx/carvana-image-masking-png"],
-  "kernel_sources": [],
+  "kernel_sources": [$ksrc],
   "competition_sources": []
 }
 META
