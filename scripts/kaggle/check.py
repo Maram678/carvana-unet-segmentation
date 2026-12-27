@@ -2,6 +2,7 @@
 # ruff: noqa: F821  (setup, sh, CODE, WORK and run_recipe come from common.py, see build.sh)
 
 import json
+import os
 import sys
 import time
 
@@ -9,13 +10,12 @@ info = setup()
 sh(f"{sys.executable} -m pytest -q", check=False)
 sh(f"{sys.executable} -m ruff check .", check=False)
 
-import torch  # noqa: E402
+# The package is installed by setup(), so it can only be imported from here on.
+import torch
 
 sys.path.insert(0, str(CODE / "src"))
-from carvana_unet.data import build_dataloaders  # noqa: E402
-from carvana_unet.utils import build_model, load_config, set_seed  # noqa: E402
-
-import os  # noqa: E402
+from carvana_unet.data import build_dataloaders
+from carvana_unet.utils import build_model, load_config, set_seed
 
 os.chdir(CODE)
 config = load_config("configs/default.yaml")

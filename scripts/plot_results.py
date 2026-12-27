@@ -9,7 +9,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
@@ -33,7 +33,7 @@ def training_curves():
     for run, history in histories.items():
         label, color = RUNS[run]
         epochs = [row["epoch"] for row in history]
-        style = dict(color=color, marker="o", markersize=3)
+        style = {"color": color, "marker": "o", "markersize": 3}
         if run != "improved_dice_bce":  # its loss is on a different scale
             loss_axis.plot(epochs, [r["train_loss"] for r in history], "--", **style,
                            label=f"{label}: train")

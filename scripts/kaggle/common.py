@@ -22,6 +22,7 @@ def sh(command, check=True):
         shell=True,
         executable="/bin/bash",
         cwd=CODE if CODE.exists() else None,
+        check=False,
     )
     print(f"[exit {result.returncode}, {time.time() - started:.0f} s]", flush=True)
     if check and result.returncode != 0:
@@ -34,7 +35,7 @@ def setup():
     CODE.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(f"git clone -q -b {BRANCH} {REPO} {CODE}", shell=True, check=True)
     commit = subprocess.run(
-        "git rev-parse HEAD", shell=True, cwd=CODE, capture_output=True, text=True
+        "git rev-parse HEAD", shell=True, cwd=CODE, capture_output=True, text=True, check=True
     ).stdout.strip()
     print("commit", commit, flush=True)
     sh(f"{sys.executable} -m pip install -q -e '.[dev]'")
