@@ -18,7 +18,6 @@ RUNS = {
     "baseline": ("Documented config (2 epochs)", "#4c72b0"),
     "improved": ("Improved, BCE loss", "#dd8452"),
     "improved_dice_bce": ("Improved, Dice + BCE loss", "#55a868"),
-    "improved_cpu": ("Improved, 3 epochs on CPU", "#c44e52"),
 }
 
 

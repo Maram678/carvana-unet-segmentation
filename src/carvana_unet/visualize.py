@@ -35,7 +35,7 @@ def save_examples(
     The model is loaded from the saved best checkpoint, so the figure shows the same weights that
     `evaluate` scores. With `masks_only=True` the photo is left out and the third column shows
     where prediction and ground truth disagree, for data whose photos may not be republished.
-    Returns the stem, Dice and IoU of every image shown.
+    Returns the stem, Dice, IoU and panel titles of every image shown.
     """
     device = get_device()
     model, config, split = load_checkpoint(checkpoint_path, device)
@@ -59,12 +59,21 @@ def save_examples(
         stem = dataset.pairs[index].stem
         shown.append({"stem": stem, "dice": dice, "iou": iou})
 
-        row[0].imshow(image.permute(1, 2, 0).numpy())
-        row[0].set_title(f"Image {stem}")
-        row[1].imshow(mask[0].numpy(), cmap="gray")
-        row[1].set_title("Ground truth mask")
-        row[2].imshow(prediction[0, 0].numpy(), cmap="gray")
-        row[2].set_title(f"Prediction\nDice: {dice:.3f} | IoU: {iou:.3f}")
+        if masks_only:
+            row[0].imshow(mask[0].numpy(), cmap="gray", vmin=0, vmax=1)
+            row[0].set_title(f"Ground truth mask {stem}")
+            row[1].imshow(prediction[0, 0].numpy(), cmap="gray", vmin=0, vmax=1)
+            row[1].set_title(f"Prediction\nDice: {dice:.3f} | IoU: {iou:.3f}")
+            row[2].imshow(difference_image(prediction[0, 0], mask[0]))
+            row[2].set_title("Difference\nred: false car, blue: missed car")
+        else:
+            row[0].imshow(image.permute(1, 2, 0).numpy())
+            row[0].set_title(f"Image {stem}")
+            row[1].imshow(mask[0].numpy(), cmap="gray")
+            row[1].set_title("Ground truth mask")
+            row[2].imshow(prediction[0, 0].numpy(), cmap="gray")
+            row[2].set_title(f"Prediction\nDice: {dice:.3f} | IoU: {iou:.3f}")
+        shown[-1]["titles"] = [axis.get_title() for axis in row]
         for axis in row:
             axis.axis("off")
 

@@ -371,9 +371,15 @@ def test_visualize_masks_only(trained):
     shown = save_examples(output_dir / "best.pt", figure_path, num_examples=2, masks_only=True)
     assert figure_path.stat().st_size > 0
     assert len(shown) == 2
+    # No panel may show the photo itself.
+    for example in shown:
+        assert not any(title.startswith("Image") for title in example["titles"])
+        assert example["titles"][2].startswith("Difference")
+    with_photo = save_examples(output_dir / "best.pt", figure_path, num_examples=1)
+    assert with_photo[0]["titles"][0].startswith("Image")
 
 
-@pytest.mark.parametrize("name", ["improved.yaml", "improved_dice_bce.yaml", "improved_cpu.yaml"])
+@pytest.mark.parametrize("name", ["improved.yaml", "improved_dice_bce.yaml"])
 def test_improved_configs_keep_model_and_split(name):
     configs = Path(__file__).resolve().parent.parent / "configs"
     default = load_config(configs / "default.yaml")
